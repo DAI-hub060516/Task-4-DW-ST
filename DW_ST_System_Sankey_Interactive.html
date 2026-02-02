@@ -1,0 +1,582 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DW-ST System Sankey Diagram - Interactive Analysis</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', 'Arial', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #e4edf5 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            backdrop-filter: blur(10px);
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #eaeaea;
+        }
+
+        .title {
+            font-size: 32px;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-bottom: 10px;
+            background: linear-gradient(90deg, #3498db, #9b59b6);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            font-size: 16px;
+            color: #7f8c8d;
+            margin-bottom: 15px;
+        }
+
+        .dashboard {
+            display: grid;
+            grid-template-columns: 300px 1fr 300px;
+            gap: 25px;
+            margin-bottom: 30px;
+        }
+
+        .panel {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+            border: 1px solid #eaeaea;
+        }
+
+        .panel-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #f0f0f0;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .stat-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.1);
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+
+        .stat-label {
+            font-size: 12px;
+            color: #7f8c8d;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .improvement { color: #27ae60 !important; }
+        .reduction { color: #e74c3c !important; }
+        .neutral { color: #f39c12 !important; }
+
+        .player-list {
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        .player-item {
+            padding: 12px;
+            margin-bottom: 8px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border-left: 4px solid #3498db;
+        }
+
+        .player-item:hover {
+            background: #e8f4fc;
+            transform: translateX(5px);
+        }
+
+        .player-item.selected {
+            background: #d6eaf8;
+            border-left-color: #9b59b6;
+        }
+
+        .player-name {
+            font-weight: 600;
+            color: #2c3e50;
+            margin-bottom: 5px;
+        }
+
+        .player-details {
+            font-size: 12px;
+            color: #7f8c8d;
+        }
+
+        .change-positive { color: #27ae60; }
+        .change-negative { color: #e74c3c; }
+        .change-neutral { color: #f39c12; }
+
+        #sankey-chart {
+            width: 100%;
+            height: 700px;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+        }
+
+        .legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .control-btn {
+            padding: 10px 20px;
+            background: #3498db;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .control-btn:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+        }
+
+        .control-btn.reset {
+            background: #e74c3c;
+        }
+
+        .control-btn.reset:hover {
+            background: #c0392b;
+        }
+
+        .tooltip {
+            position: absolute;
+            background: white;
+            padding: 10px;
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+            display: none;
+            z-index: 1000;
+            font-size: 12px;
+            max-width: 250px;
+        }
+
+        .conclusion {
+            margin-top: 30px;
+            padding: 25px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 15px;
+            color: white;
+        }
+
+        .conclusion h3 {
+            margin-bottom: 15px;
+            font-size: 22px;
+        }
+
+        .conclusion p {
+            line-height: 1.6;
+            margin-bottom: 10px;
+        }
+
+        @media (max-width: 1200px) {
+            .dashboard {
+                grid-template-columns: 1fr;
+            }
+
+            #sankey-chart {
+                height: 600px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1 class="title">DW-ST Hybrid System Performance Reallocation Analysis</h1>
+            <p class="subtitle">Interactive Sankey Diagram Visualization with Real Contestant Data</p>
+        </div>
+
+        <div class="controls">
+            <button class="control-btn" onclick="highlightType('all')">Show All</button>
+            <button class="control-btn" onclick="highlightType('controversial')">High Popularity</button>
+            <button class="control-btn" onclick="highlightType('technical')">High Technique</button>
+            <button class="control-btn" onclick="highlightType('balanced')">Balanced</button>
+            <button class="control-btn" onclick="highlightType('potential')">Improving</button>
+            <button class="control-btn reset" onclick="resetView()">Reset View</button>
+        </div>
+
+        <div class="dashboard">
+            <div class="panel">
+                <h3 class="panel-title">📊 System Statistics</h3>
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <div class="stat-value" id="total-contestants">17</div>
+                        <div class="stat-label">Total Contestants</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value improvement" id="total-improvement">+24</div>
+                        <div class="stat-label">Total Weeks Gained</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value reduction" id="total-reduction">-12</div>
+                        <div class="stat-label">Total Weeks Reduced</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-value neutral" id="net-change">+12</div>
+                        <div class="stat-label">Net Reallocation</div>
+                    </div>
+                </div>
+
+                <h3 class="panel-title" style="margin-top: 25px;">🎯 Key Mechanisms</h3>
+                <div class="legend">
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: #FFB6C1;"></div>
+                        <span>High Popularity, Low Technique</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: #87CEEB;"></div>
+                        <span>High Technique, Low Popularity</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: #98FB98;"></div>
+                        <span>Balanced Type</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color" style="background-color: #FFDAB9;"></div>
+                        <span>Improving Technique</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel" style="padding: 0;">
+                <div id="sankey-chart"></div>
+            </div>
+
+            <div class="panel">
+                <h3 class="panel-title">👥 Contestant Details</h3>
+                <div class="player-list" id="player-list">
+                    <!-- Player items will be populated by JavaScript -->
+                </div>
+            </div>
+        </div>
+
+        <div class="conclusion">
+            <h3>🔍 Key Findings</h3>
+            <p>• <strong>Technical contestants</strong> gain significant advantage under DW-ST system</p>
+            <p>• <strong>Controversial cases</strong> are effectively regulated by safety threshold mechanism</p>
+            <p>• <strong>Balanced contestants</strong> maintain stable performance with minor adjustments</p>
+            <p>• <strong>Improving technique</strong> is rewarded through dynamic weighting system</p>
+            <p style="margin-top: 15px; font-weight: bold;">Overall, the DW-ST system achieves better balance between technique and popularity through intelligent reallocation of competition opportunities.</p>
+        </div>
+    </div>
+
+    <div class="tooltip" id="chart-tooltip"></div>
+
+    <script>
+
+        // 数据定义
+        const sankeyData = {
+            labels: ['Bobby Bones<br>Original: 10w', 'Jerry Rice<br>Original: 9w', 'Billy Ray Cyrus<br>Original: 8w', 'Bristol Palin<br>Original: 9w', 'Cody Rigsby<br>Original: 9w', 'David Ross<br>Original: 9w', 'Iman Shumpert<br>Original: 9w', "Mike 'The Miz' Mizanin<br>Original: 6w", 'Drew Scott<br>Original: 9w', 'Cristian de la Fuente<br>Original: 9w', 'Kirstie Alley<br>Original: 9w', 'Kelly Osbourne<br>Original: 9w', 'Marie Osmond<br>Original: 9w', 'Alfonso Ribeiro<br>Original: 11w', 'Bindi Irwin<br>Original: 11w', 'Amber Riley<br>Original: 11w', 'Calvin Johnson Jr.<br>Original: 11w', 'Jacoby Jones<br>Original: 10w', 'Improvement<br>+27w<br>Technical contestants benefit', 'Reduction<br>-15w<br>Controversial cases corrected', 'Stable<br>Balanced contestants', 'Bobby Bones<br>DW-ST: 7w', 'Jerry Rice<br>DW-ST: 6w', 'Billy Ray Cyrus<br>DW-ST: 5w', 'Bristol Palin<br>DW-ST: 6w', 'Cody Rigsby<br>DW-ST: 12w', 'David Ross<br>DW-ST: 12w', 'Iman Shumpert<br>DW-ST: 12w', "Mike 'The Miz' Mizanin<br>DW-ST: 9w", 'Drew Scott<br>DW-ST: 8w', 'Cristian de la Fuente<br>DW-ST: 8w', 'Kirstie Alley<br>DW-ST: 9w', 'Kelly Osbourne<br>DW-ST: 10w', 'Marie Osmond<br>DW-ST: 8w', 'Alfonso Ribeiro<br>DW-ST: 13w', 'Bindi Irwin<br>DW-ST: 14w', 'Amber Riley<br>DW-ST: 14w', 'Calvin Johnson Jr.<br>DW-ST: 15w', 'Jacoby Jones<br>DW-ST: 12w'],
+            nodeColors: ['#FFB6C1', '#FFB6C1', '#FFB6C1', '#FFB6C1', '#87CEEB', '#87CEEB', '#87CEEB', '#87CEEB', '#98FB98', '#98FB98', '#98FB98', '#98FB98', '#98FB98', '#FFDAB9', '#FFDAB9', '#FFDAB9', '#FFDAB9', '#FFDAB9', '#E6E6FA', '#D8BFD8', '#F0E68C', '#FFB6C1', '#FFB6C1', '#FFB6C1', '#FFB6C1', '#87CEEB', '#87CEEB', '#87CEEB', '#87CEEB', '#98FB98', '#98FB98', '#98FB98', '#98FB98', '#98FB98', '#FFDAB9', '#FFDAB9', '#FFDAB9', '#FFDAB9', '#FFDAB9'],
+            sources: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 19, 19, 19, 18, 18, 18, 18, 19, 19, 20, 18, 19, 18, 18, 18, 18, 18],
+            targets: [19, 19, 19, 19, 18, 18, 18, 18, 19, 19, 20, 18, 19, 18, 18, 18, 18, 18, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38],
+            values: [3, 3, 3, 3, 3, 3, 3, 3, 1, 1, 9, 1, 1, 2, 3, 3, 4, 2, 3, 3, 3, 3, 3, 3, 3, 3, 1, 1, 9, 1, 1, 2, 3, 3, 4, 2],
+            linkColors: ['rgba(255, 182, 193, 0.8)', 'rgba(255, 182, 193, 0.8)', 'rgba(255, 182, 193, 0.8)', 'rgba(255, 182, 193, 0.8)', 'rgba(135, 206, 235, 0.8)', 'rgba(135, 206, 235, 0.8)', 'rgba(135, 206, 235, 0.8)', 'rgba(135, 206, 235, 0.8)', 'rgba(255, 182, 193, 0.8)', 'rgba(255, 182, 193, 0.8)', 'rgba(152, 251, 152, 0.8)', 'rgba(135, 206, 235, 0.8)', 'rgba(255, 182, 193, 0.8)', 'rgba(135, 206, 235, 0.8)', 'rgba(135, 206, 235, 0.8)', 'rgba(135, 206, 235, 0.8)', 'rgba(135, 206, 235, 0.8)', 'rgba(135, 206, 235, 0.8)', 'rgba(216, 191, 216, 0.6)', 'rgba(216, 191, 216, 0.6)', 'rgba(216, 191, 216, 0.6)', 'rgba(216, 191, 216, 0.6)', 'rgba(230, 230, 250, 0.6)', 'rgba(230, 230, 250, 0.6)', 'rgba(230, 230, 250, 0.6)', 'rgba(230, 230, 250, 0.6)', 'rgba(216, 191, 216, 0.6)', 'rgba(216, 191, 216, 0.6)', 'rgba(240, 230, 140, 0.6)', 'rgba(230, 230, 250, 0.6)', 'rgba(216, 191, 216, 0.6)', 'rgba(230, 230, 250, 0.6)', 'rgba(230, 230, 250, 0.6)', 'rgba(230, 230, 250, 0.6)', 'rgba(230, 230, 250, 0.6)', 'rgba(230, 230, 250, 0.6)'],
+            linkInfo: ['Bobby Bones: -3 weeks', 'Jerry Rice: -3 weeks', 'Billy Ray Cyrus: -3 weeks', 'Bristol Palin: -3 weeks', 'Cody Rigsby: +3 weeks', 'David Ross: +3 weeks', 'Iman Shumpert: +3 weeks', "Mike 'The Miz' Mizanin: +3 weeks", 'Drew Scott: -1 weeks', 'Cristian de la Fuente: -1 weeks', 'Kirstie Alley: No change', 'Kelly Osbourne: +1 weeks', 'Marie Osmond: -1 weeks', 'Alfonso Ribeiro: +2 weeks', 'Bindi Irwin: +3 weeks', 'Amber Riley: +3 weeks', 'Calvin Johnson Jr.: +4 weeks', 'Jacoby Jones: +2 weeks', 'Reduction → Bobby Bones: -3 weeks', 'Reduction → Jerry Rice: -3 weeks', 'Reduction → Billy Ray Cyrus: -3 weeks', 'Reduction → Bristol Palin: -3 weeks', 'Improvement → Cody Rigsby: +3 weeks', 'Improvement → David Ross: +3 weeks', 'Improvement → Iman Shumpert: +3 weeks', "Improvement → Mike 'The Miz' Mizanin: +3 weeks", 'Reduction → Drew Scott: -1 weeks', 'Reduction → Cristian de la Fuente: -1 weeks', 'Stable → Kirstie Alley: No change', 'Improvement → Kelly Osbourne: +1 weeks', 'Reduction → Marie Osmond: -1 weeks', 'Improvement → Alfonso Ribeiro: +2 weeks', 'Improvement → Bindi Irwin: +3 weeks', 'Improvement → Amber Riley: +3 weeks', 'Improvement → Calvin Johnson Jr.: +4 weeks', 'Improvement → Jacoby Jones: +2 weeks']
+        };
+
+        const contestantData = [{"ID":0,"Name":"Bobby Bones","Season":27,"Type":"High Popularity, Low Technique","TypeClass":"controversial","Actual_Weeks":10,"New_Weeks":7,"Difference":-3,"Color":"#FFB6C1"},{"ID":1,"Name":"Jerry Rice","Season":2,"Type":"High Popularity, Low Technique","TypeClass":"controversial","Actual_Weeks":9,"New_Weeks":6,"Difference":-3,"Color":"#FFB6C1"},{"ID":2,"Name":"Billy Ray Cyrus","Season":4,"Type":"High Popularity, Low Technique","TypeClass":"controversial","Actual_Weeks":8,"New_Weeks":5,"Difference":-3,"Color":"#FFB6C1"},{"ID":3,"Name":"Bristol Palin","Season":11,"Type":"High Popularity, Low Technique","TypeClass":"controversial","Actual_Weeks":9,"New_Weeks":6,"Difference":-3,"Color":"#FFB6C1"},{"ID":4,"Name":"Cody Rigsby","Season":30,"Type":"High Technique, Low Popularity","TypeClass":"technical","Actual_Weeks":9,"New_Weeks":12,"Difference":3,"Color":"#87CEEB"},{"ID":5,"Name":"David Ross","Season":24,"Type":"High Technique, Low Popularity","TypeClass":"technical","Actual_Weeks":9,"New_Weeks":12,"Difference":3,"Color":"#87CEEB"},{"ID":6,"Name":"Iman Shumpert","Season":30,"Type":"High Technique, Low Popularity","TypeClass":"technical","Actual_Weeks":9,"New_Weeks":12,"Difference":3,"Color":"#87CEEB"},{"ID":7,"Name":"Mike 'The Miz' Mizanin","Season":30,"Type":"High Technique, Low Popularity","TypeClass":"technical","Actual_Weeks":6,"New_Weeks":9,"Difference":3,"Color":"#87CEEB"},{"ID":8,"Name":"Drew Scott","Season":25,"Type":"Balanced Technique & Popularity","TypeClass":"balanced","Actual_Weeks":9,"New_Weeks":8,"Difference":-1,"Color":"#98FB98"},{"ID":9,"Name":"Cristian de la Fuente","Season":6,"Type":"Balanced Technique & Popularity","TypeClass":"balanced","Actual_Weeks":9,"New_Weeks":8,"Difference":-1,"Color":"#98FB98"},{"ID":10,"Name":"Kirstie Alley","Season":12,"Type":"Balanced Technique & Popularity","TypeClass":"balanced","Actual_Weeks":9,"New_Weeks":9,"Difference":0,"Color":"#98FB98"},{"ID":11,"Name":"Kelly Osbourne","Season":9,"Type":"Balanced Technique & Popularity","TypeClass":"balanced","Actual_Weeks":9,"New_Weeks":10,"Difference":1,"Color":"#98FB98"},{"ID":12,"Name":"Marie Osmond","Season":5,"Type":"Balanced Technique & Popularity","TypeClass":"balanced","Actual_Weeks":9,"New_Weeks":8,"Difference":-1,"Color":"#98FB98"},{"ID":13,"Name":"Alfonso Ribeiro","Season":19,"Type":"Improving Technique","TypeClass":"potential","Actual_Weeks":11,"New_Weeks":13,"Difference":2,"Color":"#FFDAB9"},{"ID":14,"Name":"Bindi Irwin","Season":21,"Type":"Improving Technique","TypeClass":"potential","Actual_Weeks":11,"New_Weeks":14,"Difference":3,"Color":"#FFDAB9"},{"ID":15,"Name":"Amber Riley","Season":17,"Type":"Improving Technique","TypeClass":"potential","Actual_Weeks":11,"New_Weeks":14,"Difference":3,"Color":"#FFDAB9"},{"ID":16,"Name":"Calvin Johnson Jr.","Season":23,"Type":"Improving Technique","TypeClass":"potential","Actual_Weeks":11,"New_Weeks":15,"Difference":4,"Color":"#FFDAB9"},{"ID":17,"Name":"Jacoby Jones","Season":16,"Type":"Improving Technique","TypeClass":"potential","Actual_Weeks":10,"New_Weeks":12,"Difference":2,"Color":"#FFDAB9"}];
+
+        let currentHighlight = 'all';
+
+        // 初始化图表
+        function initSankeyChart() {
+            const trace = {
+                type: "sankey",
+                orientation: "h",
+                arrangement: "snap",
+                node: {
+                    pad: 25,
+                    thickness: 30,
+                    line: { color: "rgba(150, 150, 150, 0.3)", width: 0.5 },
+                    label: sankeyData.labels,
+                    color: sankeyData.nodeColors,
+                    customdata: Array(sankeyData.labels.length).fill().map((_, i) => i),
+                    hovertemplate: '%{label}<extra></extra>'
+                },
+                link: {
+                    source: sankeyData.sources,
+                    target: sankeyData.targets,
+                    value: sankeyData.values,
+                    color: sankeyData.linkColors,
+                    customdata: sankeyData.linkInfo,
+                    hovertemplate: '%{customdata}<extra></extra>'
+                }
+            };
+
+            const layout = {
+                title: {
+                    text: '<b>DW-ST Hybrid System Survival Weeks Reallocation</b><br><span style="font-size:14px;color:#666">Interactive Visualization of Contestant Performance Changes</span>',
+                    font: { size: 20, color: '#2c3e50' },
+                    x: 0.05,
+                    y: 0.98
+                },
+                font: { size: 12, family: "Arial, sans-serif", color: "#333" },
+                width: 1000,
+                height: 650,
+                plot_bgcolor: 'rgba(255, 255, 255, 0.1)',
+                paper_bgcolor: 'rgba(255, 255, 255, 0)',
+                margin: { l: 80, r: 80, t: 120, b: 150 }
+            };
+
+            Plotly.newPlot('sankey-chart', [trace], layout);
+
+            // 添加点击事件
+            document.getElementById('sankey-chart').on('plotly_click', function(data) {
+                if (data.points[0]) {
+                    const point = data.points[0];
+                    if (point.pointNumber !== undefined) {
+                        highlightContestant(point.pointNumber);
+                    }
+                }
+            });
+        }
+
+        // 高亮特定类型的选手
+        function highlightType(type) {
+            currentHighlight = type;
+
+            // 更新选手列表显示
+            updatePlayerList(type);
+
+            // 更新图表链接透明度
+            const newLinkColors = sankeyData.linkColors.map((color, index) => {
+                if (type === 'all') return color;
+
+                // 获取链接对应的选手类型
+                const linkIndex = index;
+                const contestantIndex = linkIndex < 36 ? 
+                    (linkIndex % 18) : 
+                    (linkIndex - 36) % 18;
+
+                const contestant = contestantData[contestantIndex];
+
+                if (contestant.TypeClass === type) {
+                    return color.replace('0.8', '1.0').replace('0.6', '0.9');
+                } else {
+                    return color.replace('0.8', '0.2').replace('0.6', '0.1');
+                }
+            });
+
+            Plotly.restyle('sankey-chart', {
+                'link.color': [newLinkColors]
+            });
+        }
+
+        // 高亮特定选手
+        function highlightContestant(index) {
+            if (index < 18) {
+                // 点击的是原系统节点
+                const contestant = contestantData[index];
+                updatePlayerDetails(contestant);
+
+                // 高亮相关链接
+                const newLinkColors = sankeyData.linkColors.map((color, linkIndex) => {
+                    const sourceIdx = sankeyData.sources[linkIndex];
+                    const targetIdx = sankeyData.targets[linkIndex];
+
+                    if (sourceIdx === index || targetIdx === index || 
+                        sourceIdx === index + 21 || 
+                        targetIdx === index + 21) {
+                        return color.replace('0.8', '1.0').replace('0.6', '0.9');
+                    } else {
+                        return color.replace('0.8', '0.2').replace('0.6', '0.1');
+                    }
+                });
+
+                Plotly.restyle('sankey-chart', {
+                    'link.color': [newLinkColors]
+                });
+            }
+        }
+
+        // 更新选手列表
+        function updatePlayerList(type) {
+            const playerList = document.getElementById('player-list');
+            playerList.innerHTML = '';
+
+            let filteredContestants = contestantData;
+            if (type !== 'all') {
+                filteredContestants = contestantData.filter(c => c.TypeClass === type);
+            }
+
+            filteredContestants.forEach(contestant => {
+                const div = document.createElement('div');
+                div.className = 'player-item';
+                div.onclick = () => highlightContestant(contestant.ID);
+
+                const changeClass = contestant.Difference > 0 ? 'change-positive' : 
+                                  contestant.Difference < 0 ? 'change-negative' : 'change-neutral';
+                const changeSymbol = contestant.Difference > 0 ? '+' : '';
+
+                div.innerHTML = `
+                    <div class="player-name">${contestant.Name}</div>
+                    <div class="player-details">
+                        Season ${contestant.Season}<br>
+                        Original: ${contestant.Actual_Weeks}w → DW-ST: ${contestant.New_Weeks}w<br>
+                        Change: <span class="${changeClass}">${changeSymbol}${contestant.Difference} weeks</span>
+                    </div>
+                `;
+
+                playerList.appendChild(div);
+            });
+        }
+
+        // 更新选手详情
+        function updatePlayerDetails(contestant) {
+            // 高亮选手列表中的对应项
+            document.querySelectorAll('.player-item').forEach(item => {
+                item.classList.remove('selected');
+                if (item.querySelector('.player-name').textContent === contestant.Name) {
+                    item.classList.add('selected');
+                    item.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+            });
+
+            // 显示tooltip
+            const tooltip = document.getElementById('chart-tooltip');
+            const changeText = contestant.Difference > 0 ? 
+                `Gained ${contestant.Difference} weeks` : 
+                contestant.Difference < 0 ? 
+                `Lost ${Math.abs(contestant.Difference)} weeks` : 
+                `No change`;
+
+            tooltip.innerHTML = `
+                <strong>${contestant.Name}</strong><br>
+                Season ${contestant.Season}<br>
+                Type: ${contestant.Type}<br>
+                Original: ${contestant.Actual_Weeks} weeks<br>
+                DW-ST: ${contestant.New_Weeks} weeks<br>
+                <strong>${changeText}</strong>
+            `;
+            tooltip.style.display = 'block';
+
+            // 3秒后隐藏tooltip
+            setTimeout(() => { tooltip.style.display = 'none'; }, 3000);
+        }
+
+        // 重置视图
+        function resetView() {
+            currentHighlight = 'all';
+            updatePlayerList('all');
+
+            Plotly.restyle('sankey-chart', {
+                'link.color': [sankeyData.linkColors]
+            });
+
+            document.querySelectorAll('.player-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+
+            document.getElementById('chart-tooltip').style.display = 'none';
+        }
+
+        // 初始化页面
+        document.addEventListener('DOMContentLoaded', function() {
+            // 更新统计数据
+            document.getElementById('total-contestants').textContent = contestantData.length;
+            document.getElementById('total-improvement').textContent = '+${total_improvement}';
+            document.getElementById('total-reduction').textContent = '-${total_reduction}';
+            document.getElementById('net-change').textContent = '+${net_change}';
+
+            // 初始化图表
+            initSankeyChart();
+
+            // 初始化选手列表
+            updatePlayerList('all');
+
+            // 添加tooltip移动事件
+            document.addEventListener('mousemove', function(e) {
+                const tooltip = document.getElementById('chart-tooltip');
+                if (tooltip.style.display === 'block') {
+                    tooltip.style.left = (e.pageX + 10) + 'px';
+                    tooltip.style.top = (e.pageY + 10) + 'px';
+                }
+            });
+        });
+    </script>
+</body>
+</html>
